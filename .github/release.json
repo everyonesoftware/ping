@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "name": "Ping",
+  "verify": "scripts/verify-release.sh",
+  "platforms": {
+    "android": {
+      "label": "Android",
+      "script": "scripts/build-android-release.sh",
+      "path": "artifacts/android-release",
+      "inputs": ["android/", "scripts/prepare-android-release.mjs", "scripts/ping-release-cert.sha256"],
+      "prepare": "scripts/prepare-android-release.mjs"
+    }
+  },
+  "ignoredInputs": [
+    ".github/workflows/android.yml", "README.md", "AGENTS.md", ".gitignore", "mockups/",
+    "scripts/build-android-debug.sh", "scripts/verify-release.sh", "scripts/prepare-android-release.test.mjs"
+  ]
+}

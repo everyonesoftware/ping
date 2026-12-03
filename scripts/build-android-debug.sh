@@ -6,6 +6,7 @@ stage=${RELEASE_ARTIFACT_DIR:?Missing RELEASE_ARTIFACT_DIR}
 [[ $version =~ ^0\.1\.([1-9][0-9]*)$ ]]
 build=${BASH_REMATCH[1]}
 [[ $stage == artifacts/android ]]
+bash scripts/verify-release.sh
 bash android/gradlew -p android --no-daemon --max-workers=2 --console=plain   -PpingBuildNumber="$build" :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
 apk=android/app/build/outputs/apk/debug/app-debug.apk
 badging=$("${ANDROID_HOME:?}/build-tools/36.0.0/aapt" dump badging "$apk")
