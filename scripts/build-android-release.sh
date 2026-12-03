@@ -16,6 +16,8 @@ env -u RELEASE_KEYSTORE_BASE64 -u RELEASE_KEYSTORE_PASSWORD -u RELEASE_KEY_ALIAS
   bash android/gradlew -p android --no-daemon --max-workers=2 --console=plain \
   -PpingBuildNumber="$build" :app:testDebugUnitTest :app:lintRelease :app:assembleDebugAndroidTest :app:assembleRelease
 
+bash scripts/verify-android-launcher.sh android/app/build/outputs/apk/release/app-release-unsigned.apk
+
 umask 077
 work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/ping-sign.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT

@@ -11,5 +11,6 @@ bash android/gradlew -p android --no-daemon --max-workers=2 --console=plain   -P
 apk=android/app/build/outputs/apk/debug/app-debug.apk
 badging=$("${ANDROID_HOME:?}/build-tools/36.0.0/aapt" dump badging "$apk")
 [[ $badging == *"name='com.everyonesoftware.ping.debug' versionCode='$build' versionName='$version'"* ]]
+bash scripts/verify-android-launcher.sh "$apk"
 install -D "$apk" "$stage/ping-android-debug.apk"
 printf 'Verified Android version %s, build %s\n' "$version" "$build"

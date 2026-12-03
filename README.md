@@ -4,6 +4,10 @@ Ping is a people-first inbox for messages and calls. Android is the first client
 
 [Download the latest Android release](https://github.com/everyonesoftware/ping/releases/latest) · The release page has the current APK and SHA-256 checksum.
 
+## Relay artwork
+
+The [original Relay artwork](android/app/src/main/assets/branding) is checked in and bundled as vector SVGs: a 94 px rounded square, 36 px circle, 24 px compact mark, and 24 px lavender variant. Android uses a separate adaptive icon: a white Relay mark on solid purple for launcher masks, plus a monochrome layer that lets supported launchers choose their own theme colors. The lavender SVG is a design export, not a fixed Android theme color.
+
 ## Android foundation
 
 Open the sample inbox to explore a conversation that spans email, SMS, calls, and WhatsApp. Search and source filters narrow the inbox results; opening a person still shows their full conversation. The Calls tab shows call history only. No accounts are connected, samples are opt-in and in-memory, and the app does not send, call, or request sensitive permissions.
