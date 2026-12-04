@@ -33,6 +33,17 @@ class GmailApiTest {
         }
     }
 
+    @Test fun decodesOnlyTheSnippetAsPlainTextInOnePass() {
+        val fixture = Fixture(200 to profile, 200 to """{"messages":[{"id":"m1"}]}""",
+            200 to message("m1", snippet = "It&#39;s &lt;tag&gt; &amp;#39; A&#x202e;B &#x1F44B; &unknown;",
+                subject = "Status &#39;"))
+
+        val event = fixture.api.load(token).events.single()
+
+        assertEquals("It's <tag> &#39; A B 👋 &unknown;", event.text)
+        assertEquals("Status &#39;", event.subject)
+    }
+
     @Test fun skipsDeletedMovedAndUnsafeIdsWithoutFusingUnknownSenders() {
         val fixture = Fixture(200 to profile, 200 to """{"messages":[{"id":"gone"},{"id":"../profile"},
             {"id":"moved"},{"id":"m1"},{"id":"m1"},{"id":"m2"},{"id":"m3"}]}""",
@@ -110,11 +121,12 @@ class GmailApiTest {
         private const val profile = """{"emailAddress":"me@EXAMPLE.TEST"}"""
 
         private fun message(id: String, from: String = "Sender Name <Sender@EXAMPLE.TEST>",
-                            label: String = "INBOX", duplicate: Boolean = false): String {
+                            label: String = "INBOX", duplicate: Boolean = false,
+                            snippet: String = "Preview & text", subject: String = "Status"): String {
             val moreHeaders = if (duplicate) """,{"name":"From","value":"other@example.test"}""" else ""
             return """{"id":"$id","labelIds":["$label"],"internalDate":"1700000000123",
-                "snippet":"Preview & text","payload":{"headers":[{"name":"fRoM","value":"$from"},
-                {"name":"Subject","value":"Status"}$moreHeaders]}}"""
+                "snippet":"$snippet","payload":{"headers":[{"name":"fRoM","value":"$from"},
+                {"name":"Subject","value":"$subject"}$moreHeaders]}}"""
         }
     }
 }

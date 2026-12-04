@@ -65,7 +65,7 @@ internal class GmailApi(private val open: (URL) -> HttpsURLConnection) {
                     }
                 }
                 add(Event(EventKey(Source.EMAIL, account, id), if (fromCount == 1) address else "", time,
-                    previewText(message.string("snippet").orEmpty(), 1_024), subject = subject))
+                    previewText(decodeSnippet(message.string("snippet").orEmpty()), 1_024), subject = subject))
             }
         }
         return GmailMailbox(account, events)
@@ -144,6 +144,12 @@ internal class GmailApi(private val open: (URL) -> HttpsURLConnection) {
         val domainLabel = "[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
         val domain = Regex("$domainLabel(?:\\.$domainLabel)+")
         val quotedPhrase = Regex("\"(?:[^\"\\\\]|\\\\.)*\"")
+        val snippetEntity = Regex("&(#(?:[0-9]+|[xX][0-9a-fA-F]+)|[A-Za-z][A-Za-z0-9]*);")
+        val namedSnippetEntities = mapOf(
+            "amp" to "&", "apos" to "'", "quot" to "\"", "lt" to "<", "gt" to ">",
+            "nbsp" to "\u00a0", "hellip" to "…", "ndash" to "–", "mdash" to "—",
+            "lsquo" to "‘", "rsquo" to "’", "ldquo" to "“", "rdquo" to "”"
+        )
 
         fun JSONObject.string(key: String): String? = opt(key) as? String
 
@@ -165,6 +171,25 @@ internal class GmailApi(private val open: (URL) -> HttpsURLConnection) {
             val phrase = from.substring(0, left).trim()
             if (phrase.any { it in "()<>,;:@[]\\\"" } && !quotedPhrase.matches(phrase)) return null
             return mailboxAddress(from.substring(left + 1, from.lastIndex).trim())
+        }
+
+        // Decode references once without parsing tags or interpreting the decoded text as markup.
+        fun decodeSnippet(text: String): String = snippetEntity.replace(text) { match ->
+            val entity = match.groupValues[1]
+            if (entity.startsWith('#')) {
+                val codePoint = if (entity.startsWith("#x", ignoreCase = true)) {
+                    entity.substring(2).toIntOrNull(16)
+                } else {
+                    entity.substring(1).toIntOrNull()
+                }
+                if (codePoint != null && Character.isValidCodePoint(codePoint) && codePoint !in 0xD800..0xDFFF) {
+                    String(Character.toChars(codePoint))
+                } else {
+                    match.value
+                }
+            } else {
+                namedSnippetEntities[entity] ?: match.value
+            }
         }
 
         fun previewText(text: String, limit: Int): String = text.take(limit).map {
