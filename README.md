@@ -10,7 +10,6 @@ The [original Relay artwork](android/app/src/main/assets/branding) is checked in
 
 ## Android foundation
 
-Open the sample inbox to explore a fictional conversation that spans email, SMS, calls, and WhatsApp. Search and source filters narrow the inbox results; opening a person still shows their full conversation. The sample Calls tab does not place calls.
 
 **Gmail pilot:** On the signed Android build, open **Settings → Connect Gmail** and approve Google's read-only request with an enrolled test account. Ping shows one row per email, grouped by date. Tap a row to open that message's preview and details; Back returns to your place in the inbox. Ping loads a bounded set of recent messages directly from Gmail. It does not yet load full bodies or attachments, send messages, or change the mailbox. Mail previews and the connection are kept in memory only. **Disconnect Gmail** clears the previews and asks Google to revoke access; you can also manage the approval in your Google Account after closing Ping.
 
