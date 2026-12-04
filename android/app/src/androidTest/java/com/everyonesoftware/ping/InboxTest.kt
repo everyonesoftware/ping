@@ -1,5 +1,6 @@
 package com.everyonesoftware.ping
 
+import android.view.WindowManager.LayoutParams.FLAG_SECURE
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,6 +18,17 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class InboxTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test fun gmailSettingsDoesNotOpenTheSampleInbox() {
+        compose.activityRule.scenario.onActivity { activity ->
+            assertEquals(FLAG_SECURE, activity.window.attributes.flags and FLAG_SECURE)
+        }
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Connect Gmail").assertExists()
+        compose.onNodeWithText("Explore sample inbox").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Back from settings").performClick()
+        compose.onNodeWithText("Explore sample inbox").assertExists()
+    }
 
     @Test fun emptyStartupAndPersonFirstTimeline() {
         compose.onAllNodesWithText("Camilla").assertCountEquals(0)

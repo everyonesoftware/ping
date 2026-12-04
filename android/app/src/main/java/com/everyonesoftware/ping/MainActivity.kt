@@ -1,10 +1,17 @@
 package com.everyonesoftware.ping
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.view.WindowManager.LayoutParams.FLAG_SECURE
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -20,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -31,10 +39,21 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.text.DateFormat
+import java.util.Date
 
 class MainActivity : ComponentActivity() {
+    private val gmail by viewModels<GmailConnection>()
+    private val accountPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        gmail.accountResult(it.resultCode, it.data)
+    }
+    private val consentScreen = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        gmail.consentResult(it.resultCode, it.data)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(FLAG_SECURE)
         enableEdgeToEdge()
         setContent {
             val colors = if (isSystemInDarkTheme()) darkColorScheme(
@@ -46,22 +65,52 @@ class MainActivity : ComponentActivity() {
                 surfaceVariant = Color(0xFFF0EDF6), onSurface = Color(0xFF232037),
                 onSurfaceVariant = Color(0xFF60596F),
             )
-            MaterialTheme(colorScheme = colors) { PingApp() }
+            LaunchedEffect(gmail.consent) {
+                gmail.takeConsent()?.let {
+                    try {
+                        consentScreen.launch(IntentSenderRequest.Builder(it).build())
+                    } catch (_: IllegalStateException) {
+                        gmail.launchFailed()
+                    }
+                }
+            }
+            MaterialTheme(colorScheme = colors) {
+                PingApp(gmail, connectGmail = {
+                    gmail.chooseAccount()?.let {
+                        try {
+                            accountPicker.launch(it)
+                        } catch (_: ActivityNotFoundException) {
+                            gmail.launchFailed()
+                        }
+                    }
+                }, manageAccess = {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://myaccount.google.com/connections")))
+                        true
+                    } catch (_: ActivityNotFoundException) {
+                        false
+                    }
+                })
+            }
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PingApp() {
+private fun PingApp(gmail: GmailConnection, connectGmail: () -> Unit, manageAccess: () -> Boolean) {
     var sample by rememberSaveable { mutableStateOf(false) }
     var calls by rememberSaveable { mutableStateOf(false) }
-    var inboxQuery by rememberSaveable { mutableStateOf("") }
+    var settings by rememberSaveable { mutableStateOf(false) }
+    var inboxQuery by remember { mutableStateOf("") }
     var callsQuery by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf<Source?>(null) }
-    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedId by remember { mutableStateOf<String?>(null) }
     var callbackName by rememberSaveable { mutableStateOf<String?>(null) }
-    val threads = if (sample) SampleInbox.threads else emptyList()
+    val mailbox = gmail.mailbox
+    val threads = remember(sample, mailbox) {
+        if (sample) SampleInbox.threads else timeline(emptyList(), mailbox?.events.orEmpty())
+    }
     val selected = threads.firstOrNull { it.id == selectedId }
     val scope = if (calls) Source.CALL else filter
     val query = if (calls) callsQuery else inboxQuery
@@ -76,6 +125,7 @@ private fun PingApp() {
 
     fun goBack() {
         when {
+            settings -> settings = false
             selected != null -> selectedId = null
             calls -> selectTab(false)
             else -> {
@@ -86,19 +136,20 @@ private fun PingApp() {
             }
         }
     }
-    BackHandler(sample, onBack = ::goBack)
+    BackHandler(settings || sample || selected != null, onBack = ::goBack)
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    if (selected == null) Text("Ping", fontWeight = FontWeight.Bold) else Column {
+                    if (settings || selected == null) Text(if (settings) "Settings" else "Ping", fontWeight = FontWeight.Bold) else Column {
                         Text(selected.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(if (calls) "Call history" else "Conversation", style = MaterialTheme.typography.labelMedium)
                     }
                 },
                 navigationIcon = {
-                    if (sample) IconButton(onClick = ::goBack) {
+                    if (settings || sample || selected != null) IconButton(onClick = ::goBack) {
                         val label = when {
+                            settings -> "Back from settings"
                             selected != null && calls -> "Back to calls"
                             selected != null || calls -> "Back to inbox"
                             else -> "Exit sample inbox"
@@ -106,10 +157,18 @@ private fun PingApp() {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, label)
                     }
                 },
+                actions = {
+                    if (!settings && !sample && selected == null) IconButton(onClick = {
+                        focus.clearFocus()
+                        selectedId = null
+                        inboxQuery = ""
+                        settings = true
+                    }) { Icon(Icons.Default.Settings, "Settings") }
+                },
             )
         },
         bottomBar = {
-            if (sample && selected == null) NavigationBar {
+            if (!settings && sample && selected == null) NavigationBar {
                 NavigationBarItem(selected = !calls, onClick = { selectTab(false) }, icon = {
                     Icon(Icons.Default.Email, null)
                 }, label = { Text("Inbox") }, modifier = Modifier.testTag("inbox-tab"))
@@ -119,14 +178,15 @@ private fun PingApp() {
             }
         },
     ) { padding ->
-        if (!sample) Column(
+        if (settings) GmailSettings(gmail, connectGmail, manageAccess, Modifier.padding(padding)) { settings = false }
+        else if (!sample && mailbox == null) Column(
             Modifier.fillMaxSize().padding(padding).padding(horizontal = 24.dp),
             verticalArrangement = Arrangement.Center,
         ) {
             Text("All your messages and calls, in one place.", style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
-            Text("No accounts connected. Explore how Ping groups messages by person with fictional conversations.",
+            Text("Connect Gmail in Settings, or explore a fictional conversation.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(20.dp))
             Button(onClick = { sample = true }) { Text("Explore sample inbox") }
@@ -134,22 +194,26 @@ private fun PingApp() {
             val events = if (calls) selected.events.filter { it.key.source == Source.CALL } else selected.events
             LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                item { SampleLabel() }
-                items(events, key = { it.key.stableId }) { event -> Message(event) { callbackName = selected.name } }
+                if (sample) item { SampleLabel() }
+                items(events, key = { it.key.stableId }) { event -> Message(event, sample) { callbackName = selected.name } }
             }
         } else Column(Modifier.fillMaxSize().padding(padding)) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                SampleLabel()
+                if (sample) SampleLabel()
                 Spacer(Modifier.height(5.dp))
                 Text(if (calls) "Calls" else "Inbox", style = MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.Bold)
-                Text(if (calls) "Incoming, outgoing and missed calls" else "One conversation per person",
+                Text(when {
+                    calls -> "Incoming, outgoing and missed calls"
+                    sample -> "One conversation per person"
+                    else -> "Recent Gmail · Read-only"
+                },
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(value = query, onValueChange = { if (calls) callsQuery = it else inboxQuery = it }, singleLine = true,
                     leadingIcon = { Icon(Icons.Default.Search, null) }, label = { Text(if (calls) "Search calls" else "Search conversations") },
                     shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().testTag("search"))
-                if (!calls) Row(Modifier.horizontalScroll(rememberScrollState()),
+                if (sample && !calls) Row(Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     (listOf(null) + Source.entries).forEach { source ->
                         FilterChip(selected = filter == source, onClick = { filter = source },
@@ -157,11 +221,15 @@ private fun PingApp() {
                     }
                 } else Spacer(Modifier.height(8.dp))
             }
-            if (visible.isEmpty()) Text(if (calls) "No matching calls" else "No matching conversations",
+            if (visible.isEmpty()) Text(when {
+                calls -> "No matching calls"
+                !sample && threads.isEmpty() -> "No messages in your Gmail inbox"
+                else -> "No matching conversations"
+            },
                 modifier = Modifier.padding(24.dp))
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
                 items(visible, key = { it.thread.id }) { result ->
-                    InboxRow(result) { selectedId = result.thread.id }
+                    InboxRow(result, sample) { selectedId = result.thread.id }
                     HorizontalDivider(Modifier.padding(start = 63.dp, end = 8.dp))
                 }
             }
@@ -179,7 +247,7 @@ private fun PingApp() {
 }
 
 @Composable
-private fun InboxRow(result: InboxResult, open: () -> Unit) {
+private fun InboxRow(result: InboxResult, sample: Boolean, open: () -> Unit) {
     val thread = result.thread
     Row(Modifier.fillMaxWidth().clickable(onClick = open).padding(horizontal = 10.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -193,7 +261,7 @@ private fun InboxRow(result: InboxResult, open: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(thread.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(sampleTime(result.preview.time), style = MaterialTheme.typography.labelSmall,
+                Text(displayTime(result.preview.time, sample), style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(result.preview.subject ?: result.preview.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -216,13 +284,13 @@ private fun SourceName(source: Source) {
 }
 
 @Composable
-private fun Message(event: Event, callBack: () -> Unit) {
+private fun Message(event: Event, sample: Boolean, callBack: () -> Unit) {
     val source = event.key.source
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (event.outgoing) Alignment.End else Alignment.Start) {
         Row(Modifier.padding(horizontal = 3.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalAlignment = Alignment.CenterVertically) {
             SourceName(source)
-            Text(sampleTime(event.time), style = MaterialTheme.typography.labelSmall,
+            Text(displayTime(event.time, sample), style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Surface(shape = RoundedCornerShape(14.dp), color = when {
@@ -242,7 +310,8 @@ private fun Message(event: Event, callBack: () -> Unit) {
     }
 }
 
-private fun sampleTime(minutes: Long) = "%d:%02d".format(minutes / 60, minutes % 60)
+private fun displayTime(time: Long, sample: Boolean) = if (sample) "%d:%02d".format(time / 60, time % 60)
+    else DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(time))
 
 private object SampleInbox {
     private const val CAM_EMAIL = "camilla@example.invalid"

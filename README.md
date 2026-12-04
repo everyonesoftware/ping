@@ -10,9 +10,13 @@ The [original Relay artwork](android/app/src/main/assets/branding) is checked in
 
 ## Android foundation
 
-Open the sample inbox to explore a conversation that spans email, SMS, calls, and WhatsApp. Search and source filters narrow the inbox results; opening a person still shows their full conversation. The Calls tab shows call history only. No accounts are connected, samples are opt-in and in-memory, and the app does not send, call, or request sensitive permissions.
+Open the sample inbox to explore a fictional conversation that spans email, SMS, calls, and WhatsApp. Search and source filters narrow the inbox results; opening a person still shows their full conversation. The sample Calls tab does not place calls.
 
-The next integration milestone is verified email and SMS on a Pixel, including explicit account and recipient routing. Phone call-log access, personal WhatsApp history, and desktop sync are not implemented.
+**Gmail pilot:** On the signed Android build, open **Settings → Connect Gmail** and approve Google's read-only request with an enrolled test account. Ping loads a bounded set of recent inbox messages (sender, subject, and preview) directly from Gmail; it does not load attachments, send messages, or change the mailbox. Mail previews and the connection are kept in memory only. **Disconnect Gmail** clears the previews and asks Google to revoke access; you can also manage the approval in your Google Account after closing Ping.
+
+The Gmail API must be enabled in the pilot project, the account enrolled as an OAuth test user, and the Android OAuth client registered for the exact package and signing certificate of the installed APK. Local debug builds use a different package and certificate. No OAuth client secret or Ping server is used. Live consent, reading, and revocation must be checked on an enrolled Pixel; synthetic instrumentation does not establish access to a live mailbox.
+
+SMS, phone call-log access, personal WhatsApp history, and desktop sync are not implemented.
 
 With JDK 21 and Android SDK 36/build-tools 36.0.0:
 
