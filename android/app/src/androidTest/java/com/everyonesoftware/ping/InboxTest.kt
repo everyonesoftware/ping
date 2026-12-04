@@ -1,5 +1,6 @@
 package com.everyonesoftware.ping
 
+import android.os.Build
 import android.view.WindowManager.LayoutParams.FLAG_SECURE
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -19,10 +20,14 @@ import org.junit.runner.RunWith
 class InboxTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
-    @Test fun gmailSettingsDoesNotOpenTheSampleInbox() {
+    @Test fun manualScreenshotsAreAllowedWhenRecentsCanBeProtectedSeparately() {
         compose.activityRule.scenario.onActivity { activity ->
-            assertEquals(FLAG_SECURE, activity.window.attributes.flags and FLAG_SECURE)
+            val expected = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) 0 else FLAG_SECURE
+            assertEquals(expected, activity.window.attributes.flags and FLAG_SECURE)
         }
+    }
+
+    @Test fun gmailSettingsDoesNotOpenTheSampleInbox() {
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.onNodeWithText("Connect Gmail").assertExists()
         compose.onNodeWithText("Explore sample inbox").assertDoesNotExist()
