@@ -1,6 +1,7 @@
 {
   "schema": 1,
   "name": "Ping",
+  "versionSource": "git-commit-count",
   "verify": "scripts/verify-release.sh",
   "platforms": {
     "android": {
