@@ -114,9 +114,11 @@ private fun PingApp(gmail: GmailConnection, connectGmail: () -> Unit, manageAcce
     var selectedId by remember { mutableStateOf<String?>(null) }
     var callbackName by rememberSaveable { mutableStateOf<String?>(null) }
     val mailbox = gmail.mailbox
-    val threads = remember(sample, mailbox) {
-        if (sample) SampleInbox.threads else timeline(emptyList(), mailbox?.events.orEmpty())
+    if (!sample && !settings && mailbox != null) {
+        key(mailbox.account) { GmailInbox(mailbox, openSettings = { settings = true }) }
+        return
     }
+    val threads = if (sample) SampleInbox.threads else emptyList()
     val selected = threads.firstOrNull { it.id == selectedId }
     val scope = if (calls) Source.CALL else filter
     val query = if (calls) callsQuery else inboxQuery
@@ -203,16 +205,15 @@ private fun PingApp(gmail: GmailConnection, connectGmail: () -> Unit, manageAcce
                 if (sample) item { SampleLabel() }
                 items(events, key = { it.key.stableId }) { event -> Message(event, sample) { callbackName = selected.name } }
             }
-        } else Column(Modifier.fillMaxSize().padding(padding)) {
+        } else if (sample) Column(Modifier.fillMaxSize().padding(padding)) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                if (sample) SampleLabel()
+                SampleLabel()
                 Spacer(Modifier.height(5.dp))
                 Text(if (calls) "Calls" else "Inbox", style = MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.Bold)
                 Text(when {
                     calls -> "Incoming, outgoing and missed calls"
-                    sample -> "One conversation per person"
-                    else -> "Recent Gmail · Read-only"
+                    else -> "One conversation per person"
                 },
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(10.dp))
@@ -229,7 +230,6 @@ private fun PingApp(gmail: GmailConnection, connectGmail: () -> Unit, manageAcce
             }
             if (visible.isEmpty()) Text(when {
                 calls -> "No matching calls"
-                !sample && threads.isEmpty() -> "No messages in your Gmail inbox"
                 else -> "No matching conversations"
             },
                 modifier = Modifier.padding(24.dp))
