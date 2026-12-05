@@ -8,7 +8,7 @@ permissions: {}
 jobs:
   android-pr:
     if: github.event_name == 'pull_request'
-    uses: everyonesoftware/workflows-common/.github/workflows/build-android-v1.yml@7d92d18fa25fb8130b2ab4772f05cc0a0ca1e4d2
+    uses: everyonesoftware/workflows-common/.github/workflows/build-android-v1.yml@21a071fdb747a8a652c88475ad71158af411c7eb
     permissions:
       contents: read
     with:
