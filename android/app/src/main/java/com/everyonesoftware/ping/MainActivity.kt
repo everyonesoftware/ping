@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             MaterialTheme(colorScheme = colors) {
+                val updates = rememberPingUpdateSettings(this)
                 PingApp(gmail, connectGmail = {
                     gmail.chooseAccount()?.let {
                         try {
@@ -79,7 +80,7 @@ class MainActivity : ComponentActivity() {
                     } catch (_: ActivityNotFoundException) {
                         false
                     }
-                })
+                }, updates = updates)
             }
         }
     }
@@ -87,7 +88,10 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PingApp(gmail: GmailConnection, connectGmail: () -> Unit, manageAccess: () -> Boolean) {
+private fun PingApp(
+    gmail: GmailConnection, connectGmail: () -> Unit, manageAccess: () -> Boolean,
+    updates: @Composable () -> Unit,
+) {
     var settings by rememberSaveable { mutableStateOf(false) }
     val mailbox = gmail.mailbox
     if (!settings && mailbox != null) {
@@ -113,7 +117,7 @@ private fun PingApp(gmail: GmailConnection, connectGmail: () -> Unit, manageAcce
             )
         },
     ) { padding ->
-        if (settings) GmailSettings(gmail, connectGmail, manageAccess, Modifier.padding(padding)) { settings = false }
+        if (settings) PingSettings(gmail, connectGmail, manageAccess, Modifier.padding(padding), updates) { settings = false }
         else Column(
             Modifier.fillMaxSize().padding(padding).padding(horizontal = 24.dp),
             verticalArrangement = Arrangement.Center,

@@ -24,3 +24,13 @@ bash android/gradlew -p android :app:testDebugUnitTest :app:lintDebug :app:assem
 ```
 
 GitHub Actions uses the shared native release workflow. Pull requests validate and build a debug APK without access to signing credentials. On `main`, the workflow compares Android inputs against the last verified release and publishes only if Android needs a new build. The signed APK uses `com.everyonesoftware.ping`, version `0.1.N`, and build code `N`, where `N` counts every commit reachable from the exact build SHA, including merged branches. It installs separately from the earlier `com.everyonesoftware.ping.debug` test APK.
+
+### Android updates
+
+Settings shows the installed version without requiring a Gmail connection. Signed releases check Ping's public release feed and use Android Common's `updates-ui` from public Maven. The `.debug` build shows the version only and cannot request APK installation.
+
+Download and installation are separate actions. If Android asks you to allow installs from Ping, return to Ping afterward and tap **Install update** explicitly. An in-place update requires the same signing identity as the installed app. To build and lint the unsigned release locally without production signing credentials:
+
+```sh
+bash android/gradlew -p android :app:lintRelease :app:assembleRelease
+```

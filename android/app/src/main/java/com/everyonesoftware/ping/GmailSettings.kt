@@ -1,11 +1,14 @@
 package com.everyonesoftware.ping
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,20 +23,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun GmailSettings(
-    gmail: GmailConnection, connect: () -> Unit, manageAccess: () -> Boolean, modifier: Modifier, openInbox: () -> Unit,
+internal fun PingSettings(
+    gmail: GmailConnection, connect: () -> Unit, manageAccess: () -> Boolean, modifier: Modifier,
+    updates: @Composable () -> Unit, openInbox: () -> Unit,
 ) {
     var browserError by remember { mutableStateOf(false) }
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(24.dp),
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
+        Column {
             Text("Gmail", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text("Read recent inbox messages. Ping can't send or change your mail and keeps previews only in memory.")
         }
-        gmail.accountName?.let { name -> item { Text(name) } }
-        if (gmail.busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-        gmail.error?.let { message -> item { Text(message, color = MaterialTheme.colorScheme.error) } }
-        item {
+        gmail.accountName?.let { Text(it) }
+        if (gmail.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        gmail.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Column {
             if (gmail.accountName == null) {
                 Button(onClick = connect, enabled = !gmail.busy) { Text("Connect Gmail") }
             } else {
@@ -46,10 +50,12 @@ internal fun GmailSettings(
                 }
             }
         }
-        item {
+        Column {
             Text("Google may remember your approval after Ping closes.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onClick = { browserError = !manageAccess() }, enabled = !gmail.busy) { Text("Manage access in Google Account") }
             if (browserError) Text("Open myaccount.google.com/connections in a browser.")
         }
+        HorizontalDivider()
+        updates()
     }
 }

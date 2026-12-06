@@ -19,6 +19,13 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes { debug { applicationIdSuffix = ".debug" } }
+    sourceSets {
+        getByName("debug").java.srcDir("src/noUpdater/kotlin")
+        getByName("release").apply {
+            java.srcDir("src/updater/kotlin")
+            manifest.srcFile("src/updater/AndroidManifest.xml")
+        }
+    }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -29,6 +36,7 @@ android {
 kotlin { jvmToolchain(21); compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
 dependencies {
+    releaseImplementation("net.everyonesoftware.android:updates-ui:0.1.13")
     val compose = platform("androidx.compose:compose-bom:2025.11.01")
     implementation(compose)
     androidTestImplementation(compose)
