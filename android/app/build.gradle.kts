@@ -36,7 +36,7 @@ android {
 kotlin { jvmToolchain(21); compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
 dependencies {
-    releaseImplementation("net.everyonesoftware.android:updates-ui:0.1.13")
+    releaseImplementation("net.everyonesoftware.android:updates-ui:0.1.15")
     val compose = platform("androidx.compose:compose-bom:2025.11.01")
     implementation(compose)
     androidTestImplementation(compose)

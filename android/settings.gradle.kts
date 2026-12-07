@@ -11,7 +11,10 @@ dependencyResolutionManagement {
                     url = uri("https://everyonesoftware.github.io/android-common-maven/maven2/")
                 }
             }
-            filter { includeModule("net.everyonesoftware.android", "updates-ui") }
+            filter {
+                includeModule("net.everyonesoftware.android", "updates-ui")
+                includeModule("net.everyonesoftware.android", "apk-transfer")
+            }
         }
         google()
         mavenCentral()
