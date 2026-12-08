@@ -76,7 +76,7 @@ class GmailApiTest {
         }
     }
 
-    private class Fixture(vararg responses: Pair<Int, String>) {
+    internal class Fixture(vararg responses: Pair<Int, String>) {
         val requests = mutableListOf<Response>()
         val api = GmailApi { url ->
             val (status, body) = responses[requests.size]
@@ -84,7 +84,7 @@ class GmailApiTest {
         }
     }
 
-    private class Response(url: URL, private val status: Int, private val body: String) : HttpsURLConnection(url) {
+    internal class Response(url: URL, private val status: Int, private val body: String) : HttpsURLConnection(url) {
         var bodyRead = false
             private set
 

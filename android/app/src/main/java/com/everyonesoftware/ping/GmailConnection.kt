@@ -6,11 +6,16 @@ import android.app.Activity
 import android.app.Application
 import android.app.PendingIntent
 import android.content.Intent
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
+import android.util.AtomicFile
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.android.gms.auth.api.identity.AuthorizationClient
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.ClearTokenRequest
@@ -20,18 +25,26 @@ import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.Scope
+import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-internal class GmailConnection(application: Application) : AndroidViewModel(application) {
+internal class GmailConnection(
+    application: Application,
+    private val client: Lazy<AuthorizationClient>,
+    private val api: GmailApi,
+) : AndroidViewModel(application) {
+    constructor(application: Application) : this(application, lazy { Identity.getAuthorizationClient(application) }, GmailApi())
+
     private enum class Phase { IDLE, PICKING, AUTHORIZING, CONSENT, LOADING, REVOKING }
 
-    private val client by lazy { Identity.getAuthorizationClient(application) }
-    private val api = GmailApi()
+
     private val scopes = listOf(Scope(READ_ONLY))
+    private val accountFile = AtomicFile(File(application.noBackupFilesDir, "gmail-account"))
     private var phase by mutableStateOf(Phase.IDLE)
     private var selected by mutableStateOf<Account?>(null)
     val accountName get() = selected?.name
@@ -44,6 +57,59 @@ internal class GmailConnection(application: Application) : AndroidViewModel(appl
         private set
     var consent by mutableStateOf<PendingIntent?>(null)
         private set
+
+    init {
+        val remembered = readAccountRecord()?.takeUnless { it.isBlank() }
+        if (remembered != null) {
+            val account = Account(remembered, GOOGLE)
+            selected = account
+            authorize(account, allowConsent = false)
+        }
+    }
+
+    private fun readAccountRecord(): String? = try {
+        accountFile.readFully().decodeToString()
+    } catch (_: IOException) {
+        null
+    }
+
+    private fun writeAccountRecord(name: String): Boolean {
+        if (readAccountRecord() == name) return true
+        return try {
+            val stream = accountFile.startWrite()
+            try {
+                stream.write(name.encodeToByteArray())
+                accountFile.finishWrite(stream)
+            } catch (error: IOException) {
+                accountFile.failWrite(stream)
+                throw error
+            }
+            readAccountRecord() == name
+        } catch (_: IOException) {
+            false
+        }
+    }
+
+    private fun forgetAccount(): Boolean {
+        accountFile.delete()
+        // Read through AtomicFile so a recoverable backup also counts as a saved account.
+        return try {
+            accountFile.readFully().isEmpty() || writeAccountRecord("")
+        } catch (_: FileNotFoundException) {
+            val base = accountFile.baseFile
+            val backup = File(base.path + ".bak")
+            (confirmedMissing(base) && confirmedMissing(backup)) || writeAccountRecord("")
+        } catch (_: IOException) {
+            writeAccountRecord("")
+        }
+    }
+
+    private fun confirmedMissing(file: File): Boolean = try {
+        Os.lstat(file.path)
+        false
+    } catch (error: ErrnoException) {
+        error.errno == OsConstants.ENOENT
+    }
 
     fun chooseAccount(): Intent? {
         if (busy || selected != null) return null
@@ -72,12 +138,12 @@ internal class GmailConnection(application: Application) : AndroidViewModel(appl
         if (!busy && !retryDisconnect) authorize(account)
     }
 
-    private fun authorize(account: Account) {
+    private fun authorize(account: Account, allowConsent: Boolean = true) {
         error = null
         phase = Phase.AUTHORIZING
         val request = AuthorizationRequest.builder().setAccount(account).setRequestedScopes(scopes)
             .setOptOutIncludingGrantedScopes(true).build()
-        client.authorize(request).addOnCompleteListener { task ->
+        client.value.authorize(request).addOnCompleteListener { task ->
             if (phase != Phase.AUTHORIZING) return@addOnCompleteListener
             if (!task.isSuccessful) {
                 finish("Google couldn't authorize Gmail. Check your connection and that your account is a Ping test user.")
@@ -85,6 +151,7 @@ internal class GmailConnection(application: Application) : AndroidViewModel(appl
             }
             val result = task.result
             if (result.hasResolution()) {
+                if (!allowConsent) return@addOnCompleteListener finish("Reconnect Gmail to load your inbox.")
                 val pending = result.pendingIntent ?: return@addOnCompleteListener finish("Google didn't provide a consent screen.")
                 phase = Phase.CONSENT
                 consent = pending
@@ -101,7 +168,7 @@ internal class GmailConnection(application: Application) : AndroidViewModel(appl
             return finish("Gmail permission wasn't granted.")
         }
         val result = try {
-            client.getAuthorizationResultFromIntent(data)
+            client.value.getAuthorizationResultFromIntent(data)
         } catch (_: ApiException) {
             mailbox = null
             return finish("Gmail permission wasn't granted.")
@@ -131,14 +198,15 @@ internal class GmailConnection(application: Application) : AndroidViewModel(appl
                     }
                 }
                 if (snapshot == null) return@launch finish("Gmail took too long to respond. Try again.")
+                val remembered = writeAccountRecord(account.name)
                 mailbox = snapshot
-                finish(null)
+                finish(if (remembered) null else "Ping couldn't remember this Gmail account for next time.")
             } catch (_: AccountMismatch) {
                 mailbox = null
                 finish("Gmail returned a different account. No messages were opened.")
             } catch (_: GmailAccessException) {
                 mailbox = null
-                client.clearToken(ClearTokenRequest.builder().setToken(token).build()).addOnCompleteListener {
+                client.value.clearToken(ClearTokenRequest.builder().setToken(token).build()).addOnCompleteListener {
                     if (phase == Phase.LOADING) finish("Gmail no longer accepts this authorization. Try again.")
                 }
             } catch (_: IOException) {
@@ -151,13 +219,18 @@ internal class GmailConnection(application: Application) : AndroidViewModel(appl
         val account = selected ?: return
         if (busy) return
         mailbox = null
+        // Forget locally before asking Google so an unsuccessful revoke can't restore mail on launch.
+        val forgotten = forgetAccount()
         phase = Phase.REVOKING
-        error = null
+        error = if (forgotten) null else "Ping couldn't forget this account. Waiting for Google to revoke access."
         val request = RevokeAccessRequest.builder().setAccount(account).setScopes(scopes).build()
-        client.revokeAccess(request).addOnCompleteListener { task ->
+        client.value.revokeAccess(request).addOnCompleteListener { task ->
             if (phase != Phase.REVOKING) return@addOnCompleteListener
-            retryDisconnect = !task.isSuccessful
-            if (task.isSuccessful) {
+            retryDisconnect = !task.isSuccessful || !forgotten
+            if (!forgotten) {
+                finish(if (task.isSuccessful) "Google access was revoked, but Ping couldn't forget this account. Retry disconnecting."
+                    else "Ping couldn't forget this account or revoke Google access. Mail may reload if you reopen Ping; retry disconnecting.")
+            } else if (task.isSuccessful) {
                 selected = null
                 finish(null)
             } else {

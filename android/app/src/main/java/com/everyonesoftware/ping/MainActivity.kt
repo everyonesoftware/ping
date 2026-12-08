@@ -122,11 +122,29 @@ private fun PingApp(
             Modifier.fillMaxSize().padding(padding).padding(horizontal = 24.dp),
             verticalArrangement = Arrangement.Center,
         ) {
-            Text("All your messages and calls, in one place.", style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(12.dp))
-            Text("Connect Gmail in Settings to see your recent email.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val account = gmail.accountName
+            if (account == null) {
+                Text("All your messages and calls, in one place.", style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(12.dp))
+                Text("Connect Gmail in Settings to see your recent email.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                Text("Inbox", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(12.dp))
+                Text(account, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(12.dp))
+                if (gmail.busy) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                } else {
+                    gmail.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    if (gmail.retryDisconnect) {
+                        TextButton(onClick = gmail::disconnect) { Text("Retry disconnect") }
+                    } else {
+                        TextButton(onClick = gmail::refresh) { Text("Try again") }
+                    }
+                }
+            }
         }
     }
 }
