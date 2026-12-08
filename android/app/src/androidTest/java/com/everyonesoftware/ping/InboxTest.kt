@@ -2,14 +2,28 @@ package com.everyonesoftware.ping
 
 import android.os.Build
 import android.view.WindowManager.LayoutParams.FLAG_SECURE
+import android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+import android.view.WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST
+import androidx.activity.compose.setContent
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,6 +31,37 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class InboxTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test fun searchResultsStayScrollableAboveTheRealKeyboard() {
+        val events = List(12) { index ->
+            Event(EventKey(Source.EMAIL, "demo@example.test", "message-$index"), "seller@example.test",
+                1700000120000L - index * 1000, "Preview", subject = "Listing $index")
+        }
+        val decor = compose.activity.window.decorView
+        fun imeVisible() = compose.runOnIdle {
+            ViewCompat.getRootWindowInsets(decor)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        }
+        compose.activityRule.scenario.onActivity { activity ->
+            assertEquals(SOFT_INPUT_ADJUST_RESIZE, activity.window.attributes.softInputMode and SOFT_INPUT_MASK_ADJUST)
+            activity.setContent { GmailInbox(GmailMailbox("demo@example.test", events), false, null, {}, {}) }
+        }
+        val list = compose.onNodeWithTag("gmail-list")
+        val initialBottom = list.getUnclippedBoundsInRoot().bottom
+        compose.waitUntil(timeoutMillis = 5_000) { compose.runOnIdle { decor.hasWindowFocus() } }
+        compose.onNodeWithContentDescription("Search inbox").performTouchInput { click() }
+        val field = compose.onNodeWithTag("gmail-search")
+        field.assertIsFocused()
+        compose.waitUntil(timeoutMillis = 5_000) { imeVisible() }
+        assertTrue(list.getUnclippedBoundsInRoot().bottom < initialBottom)
+        field.performTextInput("Listing")
+        list.performScrollToIndex(12)
+        compose.onNodeWithText("Listing 11").assertIsDisplayed()
+        field.performImeAction()
+        compose.waitUntil(timeoutMillis = 5_000) { !imeVisible() }
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        field.assertDoesNotExist()
+        compose.onNodeWithContentDescription("Search inbox").assertIsDisplayed()
+    }
 
     @Test fun signedOutSettingsShowTheInstalledDebugVersionWithoutProductionUpdateActions() {
         val activity = compose.activity

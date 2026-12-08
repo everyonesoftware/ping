@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.SystemClock
 import android.system.Os
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
@@ -64,12 +65,14 @@ class GmailConnectionTest {
         compose.onNodeWithText("No messages in your Gmail inbox").assertDoesNotExist()
     }
 
-    @Test fun connectedInboxKeepsSearchWithoutRedundantHeadings() {
+    @Test fun connectedInboxStartsWithAToolbarSearchWithoutRedundantHeadings() {
         compose.setContent { GmailInbox(GmailMailbox("test@example.invalid", emptyList()), false, null, {}, {}) }
-        compose.onNodeWithText("Search inbox").assertExists()
+        compose.onNodeWithContentDescription("Search inbox").assertExists()
+        compose.onNodeWithTag("gmail-search").assertDoesNotExist()
         compose.onNodeWithText("No messages in your Gmail inbox").assertExists()
         compose.onNodeWithText("Inbox").assertDoesNotExist()
-        compose.onNodeWithText("Recent Gmail · Read-only").assertDoesNotExist()
+        compose.onNodeWithText("Recent Gmail", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Read-only", substring = true).assertDoesNotExist()
     }
 
     @Test fun silentAuthorizationLoadsTheVerifiedInboxAndFailedRevokeDoesNotRestoreIt() = rememberedAccount {

@@ -11,10 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -58,25 +54,10 @@ internal fun GmailInbox(
     }
     fun back() { selectedKey = null }
     BackHandler(selected != null, onBack = ::back)
-    Scaffold(topBar = {
-        TopAppBar(
-            title = { Text("Ping", fontWeight = FontWeight.Bold) },
-            navigationIcon = {
-                if (selected != null) IconButton(onClick = ::back) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to inbox")
-                }
-            },
-            actions = {
-                if (selected == null) IconButton(onClick = openSettings) { Icon(Icons.Default.Settings, "Settings") }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        )
-    }) { padding ->
+    GmailSearchLayout(selected == null, query, { query = it }, ::back, openSettings) { padding, searchHeight ->
         val content = Modifier.fillMaxSize().padding(padding)
         if (selected == null) Column(content) {
-            OutlinedTextField(query, { query = it }, singleLine = true, label = { Text("Search inbox") },
-                leadingIcon = { Icon(Icons.Default.Search, null) }, shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).testTag("gmail-search"))
+            Spacer(Modifier.height(searchHeight))
             if (refreshError != null) {
                 Text(refreshError, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
