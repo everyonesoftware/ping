@@ -5,6 +5,11 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.os.SystemClock
 import android.system.Os
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.gms.auth.api.identity.AuthorizationClient
@@ -16,12 +21,56 @@ import java.io.File
 import java.io.IOException
 import java.lang.reflect.Proxy
 import org.junit.Assert.*
+import org.junit.Rule
 import org.junit.Test
 
 class GmailConnectionTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val accountFile = File(app.noBackupFilesDir, "gmail-account")
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun pullingAnEmptyInboxReloadsMailOnRelease() = rememberedAccount {
+        val profile = 200 to """{"emailAddress":"test@example.invalid"}"""
+        val transport = GmailApiTest.Fixture(
+            profile, 200 to "{}", profile, 200 to """{"messages":[{"id":"m1"}]}""",
+            200 to """{"id":"m1","labelIds":["INBOX"],"internalDate":"1700000000123",
+                "payload":{"headers":[{"name":"Subject","value":"New mail"}]}}""",
+        )
+        val result = AuthorizationResult(null, "fixture-private-token", null, listOf(readOnly), null, null)
+        val refresh = TaskCompletionSource<AuthorizationResult>()
+        var authorizations = 0
+        val client = fakeClient { method, _ ->
+            check(method == "authorize")
+            if (++authorizations == 1) Tasks.forResult(result) else refresh.task
+        }
+        lateinit var connection: GmailConnection
+        onMain { connection = GmailConnection(app, lazyOf(client), transport.api) }
+        await { connection.mailbox != null }
+        compose.setContent { PingApp(connection, connectGmail = {}, manageAccess = { false }, updates = {}) }
+        compose.onNodeWithText("No messages in your Gmail inbox").assertExists()
+        val list = compose.onNodeWithTag("gmail-list")
+        list.performTouchInput { swipeDown() }
+        compose.runOnIdle {
+            assertEquals(2, authorizations)
+            assertTrue(connection.busy)
+        }
+        compose.onNodeWithText("No messages in your Gmail inbox").assertExists()
+        list.performTouchInput { swipeDown() }
+        compose.runOnIdle { assertEquals(2, authorizations) }
+        refresh.setResult(result)
+        await { !connection.busy }
+        compose.onNodeWithText("New mail").assertExists()
+        compose.onNodeWithText("No messages in your Gmail inbox").assertDoesNotExist()
+    }
+
+    @Test fun connectedInboxKeepsSearchWithoutRedundantHeadings() {
+        compose.setContent { GmailInbox(GmailMailbox("test@example.invalid", emptyList()), false, null, {}, {}) }
+        compose.onNodeWithText("Search inbox").assertExists()
+        compose.onNodeWithText("No messages in your Gmail inbox").assertExists()
+        compose.onNodeWithText("Inbox").assertDoesNotExist()
+        compose.onNodeWithText("Recent Gmail · Read-only").assertDoesNotExist()
+    }
 
     @Test fun silentAuthorizationLoadsTheVerifiedInboxAndFailedRevokeDoesNotRestoreIt() = rememberedAccount {
         val transport = GmailApiTest.Fixture(

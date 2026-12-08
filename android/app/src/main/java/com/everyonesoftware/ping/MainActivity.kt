@@ -88,14 +88,17 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PingApp(
+internal fun PingApp(
     gmail: GmailConnection, connectGmail: () -> Unit, manageAccess: () -> Boolean,
     updates: @Composable () -> Unit,
 ) {
     var settings by rememberSaveable { mutableStateOf(false) }
     val mailbox = gmail.mailbox
     if (!settings && mailbox != null) {
-        key(mailbox.account) { GmailInbox(mailbox, openSettings = { settings = true }) }
+        key(mailbox.account) {
+            GmailInbox(mailbox, isRefreshing = gmail.busy, refreshError = gmail.error, onRefresh = gmail::refresh,
+                openSettings = { settings = true })
+        }
         return
     }
 
@@ -130,8 +133,6 @@ private fun PingApp(
                 Text("Connect Gmail in Settings to see your recent email.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                Text("Inbox", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(12.dp))
                 Text(account, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(12.dp))
                 if (gmail.busy) {

@@ -16,14 +16,17 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,7 +38,9 @@ import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun GmailInbox(mailbox: GmailMailbox, openSettings: () -> Unit) {
+internal fun GmailInbox(
+    mailbox: GmailMailbox, isRefreshing: Boolean, refreshError: String?, onRefresh: () -> Unit, openSettings: () -> Unit,
+) {
     // Keep the query and selected message key in memory, not in saved instance state.
     var query by remember(mailbox.account) { mutableStateOf("") }
     var selectedKey by remember(mailbox.account) { mutableStateOf<EventKey?>(null) }
@@ -55,7 +60,7 @@ internal fun GmailInbox(mailbox: GmailMailbox, openSettings: () -> Unit) {
     BackHandler(selected != null, onBack = ::back)
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text(if (selected == null) "Ping" else "Inbox", fontWeight = FontWeight.Bold) },
+            title = { Text("Ping", fontWeight = FontWeight.Bold) },
             navigationIcon = {
                 if (selected != null) IconButton(onClick = ::back) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to inbox")
@@ -69,31 +74,33 @@ internal fun GmailInbox(mailbox: GmailMailbox, openSettings: () -> Unit) {
     }) { padding ->
         val content = Modifier.fillMaxSize().padding(padding)
         if (selected == null) Column(content) {
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp)) {
-                Text("Inbox", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold)
-                Text("Recent Gmail · Read-only", color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.height(10.dp))
-                OutlinedTextField(query, { query = it }, singleLine = true, label = { Text("Search inbox") },
-                    leadingIcon = { Icon(Icons.Default.Search, null) }, shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth().testTag("gmail-search"))
+            OutlinedTextField(query, { query = it }, singleLine = true, label = { Text("Search inbox") },
+                leadingIcon = { Icon(Icons.Default.Search, null) }, shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).testTag("gmail-search"))
+            if (refreshError != null) {
+                Text(refreshError, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
             }
-            if (groups.isEmpty()) Text(
-                if (mailbox.events.isEmpty()) "No messages in your Gmail inbox" else "No matching emails",
-                Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            LazyColumn(state = inboxState, contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 12.dp)) {
-                groups.forEach { (day, emails) ->
-                    item(key = "day:$day") {
-                        Text(DateFormat.getDateInstance(DateFormat.LONG).format(Date(emails.first().time)),
-                            Modifier.padding(start = 9.dp, top = 10.dp, bottom = 5.dp).semantics { heading() },
-                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRefresh, modifier = Modifier.weight(1f)) {
+                LazyColumn(Modifier.fillMaxSize().testTag("gmail-list"), state = inboxState,
+                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 12.dp)) {
+                    if (groups.isEmpty()) item(key = "inbox-top") {
+                        Text(if (mailbox.events.isEmpty()) "No messages in your Gmail inbox" else "No matching emails",
+                            Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    items(emails, key = { it.key.stableId }) { email ->
-                        GmailRow(email) {
-                            focus.clearFocus()
-                            selectedKey = email.key
+                    groups.forEach { (day, emails) ->
+                        // Keep the top anchored to the newest section when a refresh prepends a date.
+                        item(key = if (day == groups.keys.first()) "inbox-top" else "day:$day") {
+                            Text(DateFormat.getDateInstance(DateFormat.LONG).format(Date(emails.first().time)),
+                                Modifier.padding(start = 9.dp, top = 10.dp, bottom = 5.dp).semantics { heading() },
+                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        items(emails, key = { it.key.stableId }) { email ->
+                            GmailRow(email) {
+                                focus.clearFocus()
+                                selectedKey = email.key
+                            }
                         }
                     }
                 }

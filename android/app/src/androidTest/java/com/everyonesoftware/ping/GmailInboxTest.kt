@@ -1,6 +1,8 @@
 package com.everyonesoftware.ping
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -17,12 +19,27 @@ import org.junit.runner.RunWith
 class GmailInboxTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun newestDateAndRefreshErrorsAreVisibleAtTheTop() {
+        val original = List(15) { event("old$it", "Original $it", "Preview", 1700000000000L) }
+        val mailbox = mutableStateOf(GmailMailbox("demo@example.test", original))
+        val error = mutableStateOf<String?>(null)
+        compose.setContent { GmailInbox(mailbox.value, false, error.value, {}, {}) }
+        compose.onNodeWithText("Original 0").assertIsDisplayed()
+        compose.runOnIdle { error.value = "Couldn't load Gmail. Try again." }
+        compose.onNodeWithText("Couldn't load Gmail. Try again.").assertIsDisplayed()
+        compose.runOnIdle {
+            error.value = null
+            mailbox.value = GmailMailbox("demo@example.test", listOf(event("new", "Newest mail", "Preview", 1700172800000L)) + original)
+        }
+        compose.onNodeWithText("Newest mail").assertIsDisplayed()
+    }
+
     @Test fun emailsFromTheSameSenderOpenIndividuallyAndBackKeepsSearch() {
         val emails = listOf(
             event("camera", "Camera listing", "Your camera is live.", 1700000001000L),
             event("keyboard", "Keyboard listing", "Your keyboard is live.", 1700000000000L),
         )
-        compose.setContent { GmailInbox(GmailMailbox("demo@example.test", emails), {}) }
+        compose.setContent { GmailInbox(GmailMailbox("demo@example.test", emails), false, null, {}, {}) }
         compose.onAllNodesWithText("seller@example.test").assertCountEquals(2)
         compose.onNodeWithTag("gmail-search").performTextInput("keyboard")
         compose.onNodeWithText("Camera listing").assertDoesNotExist()
