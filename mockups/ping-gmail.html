@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ping — Gmail Inbox and Reader</title>
+<style>
+:root{font:15px/1.5 system-ui,sans-serif;--bg:#17141e;--bar:#211c2c;--line:#393147;--text:#f8f2ff;--soft:#ddd3e9;--muted:#c0b3cf;--accent:#d4bbff}*{box-sizing:border-box}body{margin:0;background:#f1edf8;color:#28213b}h1,h2,h3,p,figure{margin:0}button,input{font:inherit;color:inherit}button,summary{cursor:pointer}button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}svg{width:19px;height:19px;display:block;flex:none}.board{max-width:1420px;margin:auto;padding:clamp(14px,3.5vw,46px)}.mast{display:flex;align-items:end;justify-content:space-between;gap:17px;flex-wrap:wrap;margin-bottom:23px}.eyebrow,.platform,.kicker,.day{font-size:11px;font-weight:760;letter-spacing:.1em;text-transform:uppercase}.eyebrow,h1 span{color:#633db1}h1{font-size:clamp(38px,5vw,65px);line-height:1;letter-spacing:-.065em;margin:7px 0 10px}.intro,.caption,.platform,footer{color:#61566f}.study{display:flex;gap:3px;border:1px solid #d9cee8;background:#faf7ff;border-radius:13px;padding:4px}.study button{border:0;background:none;border-radius:9px;padding:8px 12px;min-height:44px;font-size:13px;font-weight:700}.study button[aria-pressed=true]{background:#e9ddfc;color:#4a2b86}.study button:focus-visible{outline-color:#633db1}
+.devices{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,354px);gap:22px;align-items:start}.platform{margin-bottom:9px}.frame{color-scheme:dark;color:var(--text);background:var(--bg);border:1px solid #302a3e;overflow:hidden;box-shadow:0 14px 35px #29194726}.desktop{border-radius:19px}.phone-wrap{width:100%;max-width:354px}.phone{border:6px solid #282134;border-radius:31px}.appbar,.system,.gesture{display:flex;align-items:center;justify-content:space-between;background:var(--bar)}.appbar{height:54px;padding:0 15px;border-bottom:1px solid var(--line)}.phone .appbar{height:48px}.brand,.provider{display:flex;align-items:center;gap:8px}.brand{font-size:17px;font-weight:770}.mark{width:30px;height:30px;display:grid;place-items:center;border-radius:9px;background:var(--accent);color:#35214d}.provider{font-size:12px;color:var(--muted)}.provider svg{width:16px;height:16px;color:var(--accent)}.system{height:27px;padding:0 15px;font-size:11px;font-weight:650}.system svg{width:16px}.lens{width:8px;height:8px;background:#09070c;border-radius:50%}.gesture{height:23px;justify-content:center}.gesture span{height:4px;width:88px;border-radius:9px;background:#c8bfd3}.caption{font-size:13px;margin:10px 3px 0}footer{border-top:1px solid #dcd2e8;margin-top:24px;padding-top:13px;font-size:12px}
+.workspace{display:grid;grid-template-columns:minmax(0,.84fr) minmax(0,1.16fr);height:600px}.phone-content{height:605px;display:grid;grid-template-rows:minmax(0,1fr)}.list,.pane{min-width:0;min-height:0;display:flex;flex-direction:column}.workspace>.pane{border-left:1px solid var(--line)}.list-top{padding:16px 15px 11px}.list-top h2{font-size:30px;line-height:1.1;letter-spacing:-.05em}.list-top p{color:var(--muted);font-size:12px;margin-top:4px}.search{margin-top:12px;display:flex;align-items:center;gap:8px;padding:0 10px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:#272134;color:var(--muted)}.search:focus-within{border-color:var(--accent)}.search svg{width:16px;height:16px}.search input{width:100%;min-width:0;border:0;background:none;outline:none;font-size:13px;color:var(--text)}.search input::placeholder{color:var(--muted)}.rows,.reading{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#625375 transparent}.rows{padding:0 8px 10px}.day{color:var(--muted);margin:8px 9px 4px}.row{display:grid;width:100%;grid-template-columns:34px minmax(0,1fr);gap:9px;align-items:start;text-align:left;padding:9px 8px;min-height:68px;border:1px solid transparent;border-radius:10px;background:none}.row+.row{border-top-color:#2d2739}.row:hover,.pane-top button:hover{background:#292235}.row[aria-current=true]{background:#332643;border-color:#685182}.avatar{width:34px;height:34px;display:grid;place-items:center;flex:none;border-radius:11px;font-size:12px;font-weight:770;background:var(--av);color:var(--av-ink)}.row-head{display:flex;gap:5px;align-items:baseline}.row-head strong,.subject,.snippet{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row-head strong{color:var(--soft);font-size:12px;font-weight:600}.row-head time{margin-left:auto;white-space:nowrap;font-size:11px;color:var(--muted)}.unread{width:6px;height:6px;flex:none;align-self:center;border-radius:50%;background:var(--accent)}.subject{font-size:13px;font-weight:650}.row:has(.unread) .subject{font-weight:780}.snippet{font-size:12px;color:var(--muted)}.empty{padding:16px;color:var(--muted);font-size:13px}
+.pane-top{display:flex;align-items:center;padding:0 13px;min-height:47px;background:var(--bar);border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}.pane-top button{border:0;background:none;color:var(--accent);font-weight:700;min-height:44px;border-radius:7px;display:flex;align-items:center;gap:6px;padding:0 7px}.pane-top svg{width:17px;height:17px}.reading{flex:1;padding:17px clamp(13px,2vw,25px) 26px}.kicker{color:var(--accent);margin-bottom:5px}.reading h2{font-size:clamp(23px,2.5vw,34px);letter-spacing:-.043em;line-height:1.16;overflow-wrap:anywhere}.phone h2{font-size:27px}.envelope{display:flex;align-items:center;gap:9px;margin-top:14px;padding-bottom:12px;border-bottom:1px solid var(--line)}.address{min-width:0;flex:1}.address strong,.address span{display:block;overflow-wrap:anywhere}.address strong{font-size:13px}.address span,.envelope time{font-size:11px;color:var(--muted)}.envelope time{flex:none}.headers{font-size:12px;color:var(--muted);margin:4px 0 10px}.headers summary{min-height:44px;align-content:center;width:fit-content;border-radius:7px;padding:0 6px;color:var(--accent)}.headers dl{margin:0;padding:10px;background:#292235;border-radius:8px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px}.headers dd{margin:0;overflow-wrap:anywhere}.body{font-size:14px;color:var(--soft);line-height:1.63;overflow-wrap:anywhere}.body p+p,.body p+h3{margin-top:12px}.body h3{font-size:14px;margin-bottom:5px;color:var(--text)}.listing-card{margin-bottom:14px;padding:12px;border:1px solid #55456c;border-radius:12px;background:#282035;display:flex;align-items:center;gap:12px}.art{display:grid;place-items:center;width:47px;height:47px;flex:none;border-radius:9px;background:#403154;color:var(--accent)}.art svg{width:28px;height:28px}.listing-card strong,.listing-card small{display:block}.live{font-size:11px;font-weight:740;color:#b6e0c9}.body .closing{margin-top:17px;padding-top:11px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}.sender-title{margin-bottom:13px}.sender-title p:last-child{margin-top:5px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}.sender-messages .row{grid-template-columns:minmax(0,1fr) auto;align-items:center}.sender-messages svg{width:16px;color:var(--accent)}
+@media(max-width:1020px){.devices{grid-template-columns:minmax(0,1fr)}}@media(max-width:590px){.workspace{display:flex;flex-direction:column;height:auto}.workspace>.list{max-height:390px}.workspace>.pane{height:495px;border-left:0;border-top:1px solid var(--line)}.board{padding-inline:12px}}
+</style>
+</head>
+<body>
+<main class="board">
+ <header class="mast"><div><p class="eyebrow">Product concept / 02 · Gmail only</p><h1>Ping<span>.</span></h1><p class="intro">A cleaner inbox and a full-email reader.</p></div><div class="study" role="group" aria-label="Inbox layout"><button id="messages" aria-pressed="true">By message</button><button id="senders" aria-pressed="false">By sender</button></div></header>
+ <div class="devices">
+  <figure aria-label="Desktop mockup"><div class="platform">Desktop</div><div class="frame desktop"><div class="appbar" id="desktop-bar"></div><div class="workspace" id="desktop"></div></div><figcaption class="caption">Desktop · Keep the inbox beside the full email.</figcaption></figure>
+  <figure class="phone-wrap" aria-label="Android mockup"><div class="platform">Android / Pixel 10</div><div class="frame phone"><div class="system" aria-hidden="true"><span>9:41</span><span class="lens"></span><span id="battery"></span></div><div class="appbar" id="phone-bar"></div><div class="phone-content" id="phone"></div><div class="gesture" aria-hidden="true"><span></span></div></div><figcaption class="caption">Pixel 10 · Tap an email to read it. Back keeps your place in the inbox.</figcaption></figure>
+ </div>
+ <footer>Interactive design study · Fictional Gmail samples inspired by the screenshots. No live account or sending.</footer>
+</main>
+<script>
+const $=(selector,root=document)=>root.querySelector(selector);
+const shapes={ping:'<path d="M8 17 5 20v-5a8 8 0 1 1 5 3z"/><path d="m10 11 2 2 4-4"/>',mail:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/>',search:'<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>',back:'<path d="m14 5-7 7 7 7M7 12h13"/>',next:'<path d="m9 5 7 7-7 7"/>',battery:'<rect x="2" y="6" width="18" height="12" rx="2"/><path d="M22 10v4M5 9h12v6H5z"/>',keyboard:'<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M5 10h1m3 0h1m3 0h1m3 0h1M5 14h1m3 0h6m2 0h1"/>'};
+const icon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes[k]}</svg>`;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sources={market:['Resale Market','updates@resale.example','RM','#422e5c','#e5d3ff'],trail:['Trail Crew','hello@trailcrew.example','TC','#27443c','#c0edda'],gym:['Northside Fitness','notices@northside.example','NF','#4c3540','#fcd4e3'],board:['Local Board','notices@localboard.example','LB','#493c2b','#ffdfaf'],alex:['Alex Rivera','alex@example.com','AR','#293f58','#d4e6ff'],studio:['Studio Supply','orders@studiosupply.example','SS','#41432d','#e9efbb']};
+const email=(id,from,day,clock,subject,snippet,body,unread=false)=>({id,from,day,clock,subject,snippet,body,unread});
+const mail=[
+ email('fitness','gym',3,'19:12','A new sign-in to your account','Here’s what to do if the sign-in wasn’t yours.',['Hi there,','We noticed a sign-in to your member account this evening. If that was you, there’s nothing you need to do.','If you don’t recognize the activity, open the member app directly and review the devices listed in your account settings.','Northside Fitness Member Support'],true),
+ email('raffle','trail',3,'17:33','Trail magic raffle this Saturday','We’ve got a table by the trailhead from 9 to noon.',['Hi everyone,','We’re setting up a raffle table by the north trailhead this Saturday from 9 a.m. to noon. Stop by for coffee and a chance to win a donated gear bundle.','If you’re bringing an item, please put your name and a short description on it. We’ll draw the winners at noon, and you don’t need to be there to win.','See you out there,','The Trail Crew'],true),
+ email('keyboard','market',2,'22:52','Your wireless keyboard is listed','Your listing is live. Here’s what buyers will see.',['Your listing is now visible in search. Buyers can see your photos, condition notes, and shipping options on the listing page.','What happens next','If a buyer has a question or makes an offer, you’ll get another email. Hold on to the keyboard and its receiver until the sale is confirmed.','Before you ship, check that the charging cable is in the box and wrap the keyboard so it can’t shift in transit.','Thanks for listing with Resale Market.','You’re receiving this email because you created a listing.']),
+ email('camera','market',2,'21:40','Your outdoor camera is listed','The camera and mounting kit are now visible to buyers.',['Your outdoor camera listing is live. Buyers can see that the wall mount and mounting screws are included.','If a buyer asks whether the power adapter is included, you can update the listing description.','Thanks for listing with Resale Market.']),
+ email('cooker','market',2,'21:00','Your rice cooker is listed','We’ve published your listing with the included accessories.',['Your rice cooker listing is visible to buyers. The photos show the inner pot, steam basket, and measuring cup.','If any accessories change before it sells, edit the listing so buyers know exactly what to expect.','Thanks for listing with Resale Market.']),
+ email('walk','board',2,'13:52','Folding walking pad — listing confirmed','Your post is live in the local fitness section.',['Your walking pad post is now live in the local fitness section.','When arranging pickup, agree on a time in advance. Keep the listing up until the buyer has collected it, then mark it as sold.','Local Board']),
+ email('hike','alex',2,'13:05','Hiking the PCT','I marked two options for the first overnight.',['Hey,','I marked two options for the first overnight. The lake site is a shorter day, but the ridge would put us closer to the next water stop.','Let’s check the forecast before we decide. I can bring the paper map and meet you at the park-and-ride at seven.','Alex']),
+ email('order','studio',1,'08:26','Your notebook order has shipped','The parcel is on its way with your two grid notebooks.',['Your order has shipped. The parcel contains two grid notebooks and a pack of index tabs.','If the parcel doesn’t arrive by the end of the week, reply to your order confirmation so we can look into it.','Studio Supply'])
+];
+const byId=Object.fromEntries(mail.map(m=>[m.id,m]));
+const date=m=>`2026-12-0${m.day}T${m.clock}:00-08:00`;
+const zone=new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'});
+const time=m=>zone.format(new Date(date(m)));
+const stamp=(m,label=time(m))=>`<time datetime="${date(m)}">${label}</time>`;
+function avatar(from){const [,,letters,bg,fg]=sources[from];return `<span class="avatar" style="--av:${bg};--av-ink:${fg}" aria-hidden="true">${letters}</span>`}
+let mode='messages';
+const states={desktop:{id:'keyboard',sender:'market',view:'message',q:'',scroll:0},phone:{id:null,sender:null,view:'inbox',q:'',scroll:0}};
+const matches=(m,q)=>[m.subject,m.snippet,...sources[m.from].slice(0,2)].some(v=>v.toLowerCase().includes(q.trim().toLowerCase()));
+function rows(s){
+ const filtered=mail.filter(m=>matches(m,s.q));
+ const grouped=mode==='senders', seen=new Set();let day;
+ return filtered.map(m=>{
+  if(grouped&&seen.has(m.from))return '';
+  seen.add(m.from);
+  const batch=grouped?filtered.filter(other=>other.from===m.from):[m];
+  const current=s.view!=='inbox'&&(grouped?m.from===s.sender:m.id===s.id);
+  const group=m.day===day?'':`<p class="day">December ${m.day}</p>`;day=m.day;
+  return `${group}<button class="row" data-row="${grouped?m.from:m.id}" aria-current="${current}">${avatar(m.from)}<span><span class="row-head">${batch.some(x=>x.unread)?'<span class="unread" role="img" aria-label="Unread"></span>':''}<strong>${esc(sources[m.from][0])}</strong>${stamp(m)}</span><span class="row-head"><span class="subject">${esc(m.subject)}</span></span><span class="row-head"><span class="snippet">${batch.length>1?`${batch.length} emails · `:''}${esc(m.snippet)}</span></span></span></button>`;
+ }).join('')||'<p class="empty">No matching emails.</p>';
+}
+function inbox(s){return `<section class="list" aria-label="Inbox"><div class="list-top"><h2>Inbox</h2><p>Recent Gmail · Read-only</p><label class="search">${icon('search')}<input type="search" aria-label="Search inbox" placeholder="Search inbox" value="${esc(s.q)}"></label></div><div class="rows" aria-live="polite">${rows(s)}</div></section>`}
+const paneBar=(label,back)=>`<div class="pane-top">${back?`<button data-back="${back}" aria-label="Back to ${label.toLowerCase()}">${icon('back')}${label}</button>`:label}</div>`;
+function reader(s,phone){
+ const m=byId[s.id];if(!m)return '<section class="pane"><p class="empty">Select an email to read it.</p></section>';
+ const [name,address]=sources[m.from];
+ const listing=m.id==='keyboard';
+ const body=m.body.map((p,i)=>listing&&i===1?`<h3>${esc(p)}</h3>`:`<p${listing&&i===5?' class="closing"':''}>${esc(p)}</p>`).join('');
+ return `<section class="pane" aria-label="Email reader">${mode==='senders'?paneBar('Sender','sender'):phone?paneBar('Inbox','inbox'):paneBar('Email reader')}<article class="reading"><p class="kicker">Message</p><h2 tabindex="-1">${esc(m.subject)}</h2><div class="envelope">${avatar(m.from)}<div class="address"><strong>${esc(name)}</strong><span>${esc(address)}</span></div>${stamp(m)}</div><details class="headers"><summary>Message details</summary><dl><dt>From</dt><dd>${esc(address)}</dd><dt>To</dt><dd>demo@example.com</dd><dt>Sent</dt><dd>${stamp(m,`December ${m.day}, 2026 at ${time(m)} PST`)}</dd></dl></details><div class="body">${listing?`<div class="listing-card"><span class="art">${icon('keyboard')}</span><div><small class="live">Listing live</small><strong>Wireless backlit keyboard</strong><small>$49.00</small></div></div>`:''}${body}</div></article></section>`;
+}
+function sender(s,phone){
+ const [name,address]=sources[s.sender];const list=mail.filter(m=>m.from===s.sender&&matches(m,s.q));
+ return `<section class="pane" aria-label="Sender emails">${phone?paneBar('Inbox','inbox'):paneBar('Sender emails')}<div class="reading"><div class="sender-title"><p class="kicker">${list.length} ${list.length===1?'email':'emails'}</p><h2 tabindex="-1">${esc(name)}</h2><p>${esc(address)}</p></div><div class="sender-messages">${list.map(m=>`<button class="row" data-message="${m.id}"><span><span class="row-head"><span class="subject">${esc(m.subject)}</span></span><span class="row-head"><span class="snippet">Dec ${m.day} · ${time(m)}</span></span></span>${icon('next')}</button>`).join('')||'<p class="empty">No matching emails from this sender.</p>'}</div></div></section>`;
+}
+function render(which){
+ const s=states[which],root=$(`#${which}`),phone=which==='phone';
+ if(phone&&s.view==='inbox')root.innerHTML=inbox(s);
+ else{const pane=s.view==='sender'?sender(s,phone):reader(s,phone);root.innerHTML=phone?pane:inbox(s)+pane}
+ const list=$('.rows',root);if(list)list.scrollTop=s.scroll;
+}
+for(const [which,s] of Object.entries(states)){
+ const root=$(`#${which}`);
+ $(`#${which}-bar`).innerHTML=`<div class="brand"><span class="mark">${icon('ping')}</span>Ping</div><span class="provider">${icon('mail')} Gmail</span>`;
+ root.addEventListener('input',e=>{
+  if(!e.target.matches('.search input'))return;
+  s.q=e.target.value;s.scroll=0;
+  const list=$('.rows',root);list.innerHTML=rows(s);list.scrollTop=0;
+  if(s.view==='sender')$('.pane',root).outerHTML=sender(s,false);
+ });
+ root.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const {row,message,back}=b.dataset;
+  const list=$('.rows',root);if(list)s.scroll=list.scrollTop;
+  if(row){
+   if(mode==='senders'){s.sender=row;s.id=null;s.view='sender'}else{s.id=row;s.sender=byId[row].from;s.view='message'}
+  }else if(message){s.id=message;s.view='message'}else if(back){s.view=back}else{return}
+  render(which);
+  const key=mode==='senders'?s.sender:s.id;
+  const target=back==='sender'?$(`[data-message="${s.id}"]`,root)||$('.pane h2',root):back==='inbox'?$(`[data-row="${key}"]`,root):$('.pane h2',root);
+  target?.focus({preventScroll:true});
+ });
+ render(which);
+}
+for(const next of ['messages','senders'])$(`#${next}`).addEventListener('click',()=>{
+ if(mode===next)return;mode=next;
+ for(const k of ['messages','senders'])$(`#${k}`).setAttribute('aria-pressed',String(k===mode));
+ for(const [which,s] of Object.entries(states)){
+  s.scroll=0;
+  if(s.view!=='inbox'){
+   if(mode==='senders')s.view='sender';
+   else{s.id=s.id||mail.find(m=>m.from===s.sender&&matches(m,s.q))?.id||null;s.view=s.id?'message':'inbox'}
+  }
+  render(which);
+ }
+});
+$('#battery').innerHTML=icon('battery');
+</script>
+</body>
+</html>

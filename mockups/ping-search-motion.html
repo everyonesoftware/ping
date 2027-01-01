@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Ping — Search motion</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font: 15px/1.45 system-ui, sans-serif; background: #100e17; color: #e8e2f0; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible { outline: 2px solid #d4bcff; outline-offset: -3px; }
+  svg { display: block; width: 24px; height: 24px; fill: currentColor; }
+  .board { width: min(100%, 424px); margin: auto; padding: 18px 12px; }
+  .guide { color: #c8bed3; font-size: 13px; margin: 0 4px 12px; }
+  .phone { --surface: #181521; --line: #3b3548; --accent: #d4bcff; --muted: #cac2d2;
+    --status-height: 28px; --toolbar-height: 64px; --morph-height: 32px;
+    --search-height: 56px; --search-gap: 10px;
+    --motion: 320ms cubic-bezier(.2, .65, .25, 1); position: relative; isolation: isolate;
+    display: flex; flex-direction: column; height: min(690px, max(510px, 100svh - 68px));
+    overflow: hidden; background: var(--surface); border: 1px solid #514860; border-radius: 28px; }
+  .status { display: flex; align-items: center; justify-content: space-between; height: var(--status-height); padding: 0 19px; font-size: 12px; flex: none; }
+  .status svg { width: 41px; height: 14px; }
+  .toolbar { display: flex; align-items: center; height: var(--toolbar-height); padding: 0 4px 0 16px; flex: none; }
+  .wordmark { flex: 1; font-weight: 700; font-size: 22px; }
+  .icon { width: 48px; height: 48px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; }
+  @media (hover: hover) {
+    .phone[data-search="closed"] #search-toggle:hover, #search-close:hover { background: #ffffff0b; }
+  }
+  .phone[data-search="open"] #search-toggle { pointer-events: none; }
+  .search-space { flex: none; height: 0; transition: height var(--motion); }
+  .phone[data-search="open"] .search-space { height: calc(var(--search-height) + var(--search-gap)); }
+  .search-field { position: absolute; z-index: 2; overflow: hidden; pointer-events: none;
+    top: calc(var(--status-height) + (var(--toolbar-height) - var(--morph-height)) / 2);
+    left: calc(100% - 92px); right: 60px; height: var(--morph-height);
+    border-radius: 16px; color: var(--muted); background: transparent;
+    box-shadow: inset 0 0 0 1px transparent;
+    transition: top var(--motion), left var(--motion), right var(--motion), height var(--motion),
+      border-radius var(--motion), color var(--motion), background-color var(--motion), box-shadow var(--motion); }
+  .phone[data-search="open"] .search-field {
+    top: calc(var(--status-height) + var(--toolbar-height) + var(--search-gap));
+    left: 16px; right: 16px; height: var(--search-height);
+    border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px #8b819b; }
+  .phone[data-search="open"] .search-field:focus-within { box-shadow: inset 0 0 0 2px var(--accent); color: var(--accent); }
+  .lens { position: absolute; top: 50%; left: 4px; transform: translateY(-50%); transition: left var(--motion); }
+  .phone[data-search="open"] .lens { left: 14px; }
+  .search-controls { position: absolute; inset: 0 4px 0 49px; display: flex; align-items: center;
+    opacity: 0; transition: opacity 110ms ease; }
+  .phone[data-search="open"] .search-controls { opacity: 1; pointer-events: auto; transition: opacity 140ms ease 120ms; }
+  .search-controls input { flex: 1; min-width: 0; height: 100%; background: none; outline: none; border: 0; padding: 0; color: #f0eaf6; }
+  .search-controls input::placeholder { color: var(--muted); }
+  .search-controls button { flex: none; width: 46px; }
+  .search-controls button svg { width: 20px; height: 20px; }
+  .inbox { flex: 1; overflow: auto; margin-top: 8px; padding: 0 8px; scrollbar-width: thin; }
+  .row { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 12px; padding: 11px 10px; }
+  .row + .row { position: relative; }
+  .row + .row::before { content: ''; position: absolute; inset: 0 8px auto 63px; border-top: 1px solid var(--line); }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #422578; color: #eaddff; font-size: 14px; font-weight: 700; }
+  .sender { display: flex; align-items: baseline; gap: 8px; justify-content: space-between; font-size: 14px; }
+  .time, .subject { font-size: 12px; color: var(--muted); }
+  .subject { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .source { font-size: 12px; font-weight: 650; color: #ffcb80; }
+  .empty { padding: 0 16px; color: var(--muted); }
+  .gesture { display: grid; place-items: center; height: 24px; flex: none; }
+  .gesture span { width: 96px; height: 4px; background: #e8e2f0; border-radius: 99px; }
+  @media (prefers-reduced-motion: reduce) {
+    .phone { --motion: 0ms; }
+    .search-controls, .phone[data-search="open"] .search-controls { transition: none; }
+  }
+</style>
+</head>
+<body>
+<main class="board">
+  <p class="guide">Tap the magnifying glass to search. Tap × or press Esc to dismiss.</p>
+  <section class="phone" aria-label="Ping Android inbox prototype" data-search="closed">
+    <div class="status" aria-hidden="true"><span>9:41</span><svg viewBox="0 0 41 14"><path d="M1 3a11 11 0 0 1 15 0l-7.5 8ZM17 11l9-9v9ZM29 2h10v10H29zM32 .5h4V2h-4z"/></svg></div>
+    <header class="toolbar">
+      <span class="wordmark">Ping</span>
+      <button type="button" class="icon" id="search-toggle" aria-label="Search inbox" aria-controls="search-controls" aria-expanded="false"></button>
+      <span class="icon" role="img" aria-label="Settings (not interactive in this mockup)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.43 12.98c.04-.32.07-.65.07-.98s-.03-.66-.08-.98l2.12-1.65-2-3.46-2.49 1a7.3 7.3 0 0 0-1.69-.98L15 3.25h-6l-.36 2.68c-.61.25-1.18.58-1.69.98l-2.49-1-2 3.46 2.12 1.65a6.5 6.5 0 0 0 0 1.96l-2.12 1.65 2 3.46 2.49-1c.51.4 1.08.73 1.69.98L9 20.75h6l.36-2.68c.61-.25 1.18-.58 1.69-.98l2.49 1 2-3.46ZM12 15a3 3 0 1 1 0-6 3 3 0 0 1 0 6Z"/></svg></span>
+    </header>
+    <div class="search-space" aria-hidden="true"></div>
+    <div class="search-field">
+      <svg class="lens" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.71.71l.27.28v.78l5 4.99 1.49-1.49ZM10 14.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9Z"/></svg>
+      <div class="search-controls" id="search-controls" role="search" inert>
+        <input id="query" type="text" inputmode="search" autocomplete="off" aria-label="Search conversations" placeholder="Search conversations">
+        <button type="button" class="icon" id="search-close" aria-label="Dismiss search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      </div>
+    </div>
+    <div class="inbox" role="list" aria-label="Fictional Gmail conversations">
+      <article class="row" role="listitem"><span class="avatar" aria-hidden="true">NF</span><div><div class="sender"><b>Northside Fitness</b><time class="time">7:12 PM</time></div><div class="subject">A new sign-in to your account</div><div class="source">Email</div></div></article>
+      <article class="row" role="listitem"><span class="avatar" aria-hidden="true">TC</span><div><div class="sender"><b>Trail Crew</b><time class="time">5:33 PM</time></div><div class="subject">Trail magic raffle this Saturday</div><div class="source">Email</div></div></article>
+      <article class="row" role="listitem"><span class="avatar" aria-hidden="true">RM</span><div><div class="sender"><b>Resale Market</b><time class="time">Yesterday</time></div><div class="subject">Your wireless keyboard is listed</div><div class="source">Email</div></div></article>
+      <article class="row" role="listitem"><span class="avatar" aria-hidden="true">LB</span><div><div class="sender"><b>Local Board</b><time class="time">Yesterday</time></div><div class="subject">Folding walking pad — listing confirmed</div><div class="source">Email</div></div></article>
+      <article class="row" role="listitem"><span class="avatar" aria-hidden="true">AR</span><div><div class="sender"><b>Alex Rivera</b><time class="time">Yesterday</time></div><div class="subject">Hiking the PCT</div><div class="source">Email</div></div></article>
+      <article class="row" role="listitem"><span class="avatar" aria-hidden="true">SS</span><div><div class="sender"><b>Studio Supply</b><time class="time">Mon</time></div><div class="subject">Your notebook order has shipped</div><div class="source">Email</div></div></article>
+      <p class="empty" role="status" hidden>No matching conversations</p>
+    </div>
+    <div class="gesture" aria-hidden="true"><span></span></div>
+  </section>
+</main>
+<script>
+  const $ = selector => document.querySelector(selector);
+  const phone = $('.phone'), toggle = $('#search-toggle'), controls = $('#search-controls');
+  const query = $('#query'), rows = [...document.querySelectorAll('.row')];
+  const empty = $('.empty');
+  function filter() {
+    const term = query.value.trim().toLowerCase();
+    for (const row of rows) row.hidden = !row.querySelector('b').textContent.toLowerCase().includes(term)
+      && !row.querySelector('.subject').textContent.toLowerCase().includes(term);
+    empty.hidden = rows.some(row => !row.hidden);
+  }
+  function setSearch(open) {
+    phone.dataset.search = open ? 'open' : 'closed';
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.tabIndex = open ? -1 : 0;
+    if (open) toggle.setAttribute('aria-hidden', 'true');
+    else toggle.removeAttribute('aria-hidden');
+    controls.inert = !open;
+    if (open) query.focus({preventScroll: true});
+    else {
+      query.value = '';
+      filter();
+      toggle.focus({preventScroll: true});
+    }
+  }
+  toggle.addEventListener('click', () => setSearch(phone.dataset.search !== 'open'));
+  $('#search-close').addEventListener('click', () => setSearch(false));
+  query.addEventListener('input', filter);
+  phone.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && phone.dataset.search === 'open') {
+      event.preventDefault();
+      setSearch(false);
+    }
+  });
+
+</script>
+</body>
+</html>
