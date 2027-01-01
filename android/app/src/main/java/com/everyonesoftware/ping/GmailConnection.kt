@@ -28,8 +28,12 @@ import com.google.android.gms.common.api.Scope
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -57,6 +61,9 @@ internal class GmailConnection(
         private set
     var consent by mutableStateOf<PendingIntent?>(null)
         private set
+    var message by mutableStateOf<OpenMessage?>(null)
+        private set
+    private var bodyJob: Job? = null
 
     init {
         val remembered = readAccountRecord()?.takeUnless { it.isBlank() }
@@ -138,12 +145,60 @@ internal class GmailConnection(
         if (!busy && !retryDisconnect) authorize(account)
     }
 
+    /** Loads the full text of a listed message. It is held in memory only while it is open. */
+    fun openMessage(key: EventKey) {
+        val account = selected ?: return
+        if (mailbox?.events?.none { it.key == key } != false) return
+        bodyJob?.cancel()
+        message = OpenMessage(key, MessageBody.Loading)
+        bodyJob = viewModelScope.launch {
+            val body = try {
+                withTimeoutOrNull(45_000) { fetchBody(account, key) }
+                    ?: MessageBody.Failed("Gmail took too long to respond.")
+            } catch (_: IOException) {
+                MessageBody.Failed("Couldn't load the full message. Check your connection.")
+            }
+            ensureActive()
+            message = OpenMessage(key, body)
+        }
+    }
+
+    fun closeMessage() {
+        bodyJob?.cancel()
+        message = null
+    }
+
+    private suspend fun fetchBody(account: Account, key: EventKey): MessageBody {
+        val reconnect = MessageBody.Failed("Gmail needs approval again. Go back and pull to refresh.")
+        val result = suspendCancellableCoroutine<AuthorizationResult?> { continuation ->
+            client.value.authorize(request(account)).addOnCompleteListener { task ->
+                continuation.resume(if (task.isSuccessful) task.result else null)
+            }
+        } ?: return MessageBody.Failed("Google couldn't authorize Gmail.")
+        val token = result.accessToken
+        if (result.hasResolution() || token.isNullOrBlank() || READ_ONLY !in result.grantedScopes) {
+            return reconnect
+        }
+        return try {
+            withContext(Dispatchers.IO) {
+                if (!api.account(token).equals(key.account, ignoreCase = true)) throw AccountMismatch()
+                api.body(token, key.originalId)
+            }
+        } catch (_: AccountMismatch) {
+            MessageBody.Failed("Gmail returned a different account. The message wasn't opened.")
+        } catch (_: GmailAccessException) {
+            client.value.clearToken(ClearTokenRequest.builder().setToken(token).build())
+            MessageBody.Failed("Gmail no longer accepts this authorization.")
+        }
+    }
+
+    private fun request(account: Account) = AuthorizationRequest.builder().setAccount(account)
+        .setRequestedScopes(scopes).setOptOutIncludingGrantedScopes(true).build()
+
     private fun authorize(account: Account, allowConsent: Boolean = true) {
         error = null
         phase = Phase.AUTHORIZING
-        val request = AuthorizationRequest.builder().setAccount(account).setRequestedScopes(scopes)
-            .setOptOutIncludingGrantedScopes(true).build()
-        client.value.authorize(request).addOnCompleteListener { task ->
+        client.value.authorize(request(account)).addOnCompleteListener { task ->
             if (phase != Phase.AUTHORIZING) return@addOnCompleteListener
             if (!task.isSuccessful) {
                 finish("Google couldn't authorize Gmail. Check your connection and that your account is a Ping test user.")
@@ -218,6 +273,7 @@ internal class GmailConnection(
     fun disconnect() {
         val account = selected ?: return
         if (busy) return
+        closeMessage()
         mailbox = null
         // Forget locally before asking Google so an unsuccessful revoke can't restore mail on launch.
         val forgotten = forgetAccount()

@@ -97,7 +97,8 @@ internal fun PingApp(
     if (!settings && mailbox != null) {
         key(mailbox.account) {
             GmailInbox(mailbox, isRefreshing = gmail.busy, refreshError = gmail.error, onRefresh = gmail::refresh,
-                openSettings = { settings = true })
+                openSettings = { settings = true }, message = gmail.message, openMessage = gmail::openMessage,
+                closeMessage = gmail::closeMessage)
         }
         return
     }

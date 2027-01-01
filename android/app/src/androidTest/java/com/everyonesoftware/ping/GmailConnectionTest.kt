@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.test.core.app.ApplicationProvider
@@ -63,6 +64,33 @@ class GmailConnectionTest {
         await { !connection.busy }
         compose.onNodeWithText("New mail").assertExists()
         compose.onNodeWithText("No messages in your Gmail inbox").assertDoesNotExist()
+    }
+
+    @Test fun openingAMessageLoadsItsPlainTextAndClosingForgetsIt() = rememberedAccount {
+        val profile = 200 to """{"emailAddress":"test@example.invalid"}"""
+        val transport = GmailApiTest.Fixture(
+            profile, 200 to """{"messages":[{"id":"m1"}]}""",
+            200 to """{"id":"m1","labelIds":["INBOX"],"internalDate":"1700000000123",
+                "snippet":"Short preview","payload":{"headers":[{"name":"Subject","value":"New mail"}]}}""",
+            profile, 200 to """{"id":"m1","payload":{"mimeType":"text/plain",
+                "body":{"data":"VGhlIHdob2xlIG1lc3NhZ2U"}}}""",
+        )
+        val result = AuthorizationResult(null, "fixture-private-token", null, listOf(readOnly), null, null)
+        val client = fakeClient { method, _ ->
+            check(method == "authorize")
+            Tasks.forResult(result)
+        }
+        lateinit var connection: GmailConnection
+        onMain { connection = GmailConnection(app, lazyOf(client), transport.api) }
+        await { connection.mailbox != null }
+        compose.setContent { PingApp(connection, connectGmail = {}, manageAccess = { false }, updates = {}) }
+
+        compose.onNodeWithText("New mail").performClick()
+
+        await { connection.message?.body is MessageBody.Plain }
+        compose.onNodeWithText("The whole message").assertExists()
+        compose.onNodeWithContentDescription("Back to inbox").performClick()
+        compose.runOnIdle { assertNull(connection.message) }
     }
 
     @Test fun connectedInboxStartsWithAToolbarSearchWithoutRedundantHeadings() {

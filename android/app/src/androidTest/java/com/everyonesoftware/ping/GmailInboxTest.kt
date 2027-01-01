@@ -102,6 +102,20 @@ class GmailInboxTest {
         compose.onNodeWithText("Camera listing").assertIsDisplayed()
     }
 
+    @Test fun aFailedBodyKeepsThePreviewAndCanBeRetried() {
+        val email = event("camera", "Camera listing", "Your camera is live.", 1700000000000L)
+        val opened = mutableListOf<EventKey>()
+        val message = OpenMessage(email.key, MessageBody.Failed("Couldn't load the full message."))
+        compose.setContent {
+            GmailInbox(GmailMailbox("demo@example.test", listOf(email)), false, null, {}, {},
+                message = message, openMessage = { opened.add(it) })
+        }
+        compose.onNodeWithText("Camera listing").performClick()
+        compose.onNodeWithText("Your camera is live.").assertExists()
+        compose.onNodeWithText("Try again").performClick()
+        compose.runOnIdle { assertEquals(listOf(email.key, email.key), opened) }
+    }
+
     private fun event(id: String, subject: String, snippet: String, time: Long) =
         Event(EventKey(Source.EMAIL, "demo@example.test", id), "seller@example.test", time, snippet, subject = subject)
 }

@@ -36,6 +36,7 @@ import java.util.Date
 @Composable
 internal fun GmailInbox(
     mailbox: GmailMailbox, isRefreshing: Boolean, refreshError: String?, onRefresh: () -> Unit, openSettings: () -> Unit,
+    message: OpenMessage? = null, openMessage: (EventKey) -> Unit = {}, closeMessage: () -> Unit = {},
 ) {
     // Keep the query and selected message key in memory, not in saved instance state.
     var query by remember(mailbox.account) { mutableStateOf("") }
@@ -52,7 +53,10 @@ internal fun GmailInbox(
         }.sortedWith(compareByDescending<Event> { it.time }.thenBy { it.key.originalId })
             .groupBy { Instant.ofEpochMilli(it.time).atZone(zone).toLocalDate() }
     }
-    fun back() { selectedKey = null }
+    fun back() {
+        selectedKey = null
+        closeMessage()
+    }
     BackHandler(selected != null, onBack = ::back)
     GmailSearchLayout(selected == null, query, { query = it }, ::back, openSettings) { padding, searchHeight ->
         val content = Modifier.fillMaxSize().padding(padding)
@@ -81,12 +85,16 @@ internal fun GmailInbox(
                             GmailRow(email) {
                                 focus.clearFocus()
                                 selectedKey = email.key
+                                openMessage(email.key)
                             }
                         }
                     }
                 }
             }
-        } else key(selected.key) { GmailReader(selected, mailbox.account, content) }
+        } else key(selected.key) {
+            GmailReader(selected, mailbox.account, message?.takeIf { it.key == selected.key }?.body,
+                retry = { openMessage(selected.key) }, content)
+        }
     }
 }
 
@@ -123,7 +131,9 @@ private fun GmailRow(email: Event, open: () -> Unit) {
 }
 
 @Composable
-private fun GmailReader(email: Event, account: String, modifier: Modifier) {
+private fun GmailReader(
+    email: Event, account: String, body: MessageBody?, retry: () -> Unit, modifier: Modifier,
+) {
     var showDetails by remember { mutableStateOf(false) }
     Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -148,10 +158,19 @@ private fun GmailReader(email: Event, account: String, modifier: Modifier) {
                 Text(DateFormat.getDateTimeInstance().format(Date(email.time)), style = MaterialTheme.typography.bodyMedium)
             }
         }
-        Text("Gmail preview · Full body not loaded", style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val note = when (body) {
+            null -> "Gmail preview"
+            MessageBody.Loading -> "Loading full message…"
+            MessageBody.NoPlainText -> "No plain-text version · Showing Gmail preview"
+            is MessageBody.Failed -> "${body.reason} Showing Gmail preview."
+            is MessageBody.Plain -> if (body.truncated) "Long message · Showing the first part" else null
+        }
+        if (note != null) Text(note, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (body is MessageBody.Failed) TextButton(onClick = retry) { Text("Try again") }
         SelectionContainer {
-            Text(email.text.ifBlank { "No preview available." }, style = MaterialTheme.typography.bodyLarge)
+            val text = (body as? MessageBody.Plain)?.text ?: email.text.ifBlank { "No preview available." }
+            Text(text, style = MaterialTheme.typography.bodyLarge)
         }
     }
 }

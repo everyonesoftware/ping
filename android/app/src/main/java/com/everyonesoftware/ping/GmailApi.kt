@@ -30,6 +30,23 @@ internal class GmailApi(private val open: (URL) -> HttpsURLConnection) {
         return load(Session(token), account)
     }
 
+    /**
+     * Loads one message's plain text. As with [load], the caller must first verify that
+     * [token] belongs to the mailbox that listed [id].
+     */
+    fun body(token: String, id: String): MessageBody {
+        if (!messageId.matches(id)) throw IOException("Invalid Gmail message")
+        val session = Session(token)
+        val fields = "fields=id,payload"
+        val message = session.get("messages/$id?format=full&$fields", maxBytes = MAX_BODY_BYTES)
+        val payload = message?.takeIf { it.string("id") == id }?.optJSONObject("payload")
+            ?: throw IOException("Invalid Gmail message response")
+        return plainBody(payload) { attachment ->
+            session.get("messages/$id/attachments/$attachment?fields=data", maxBytes = MAX_BODY_BYTES)
+                ?.string("data") ?: throw IOException("Invalid Gmail message response")
+        }
+    }
+
     private fun account(session: Session): String =
         mailboxAddress(session.get("profile?fields=emailAddress")?.string("emailAddress").orEmpty())
             ?: throw IOException("Invalid Gmail profile response")
@@ -98,7 +115,7 @@ internal class GmailApi(private val open: (URL) -> HttpsURLConnection) {
             return TimeUnit.NANOSECONDS.toMillis(remaining).coerceIn(1L, 5_000L).toInt()
         }
 
-        fun get(path: String, skipNotFound: Boolean = false): JSONObject? {
+        fun get(path: String, skipNotFound: Boolean = false, maxBytes: Int = MAX_BYTES): JSONObject? {
             try {
                 val timeout = timeoutMillis()
                 val connection = open(URI.create("https://gmail.googleapis.com/gmail/v1/users/me/$path").toURL())
@@ -122,9 +139,9 @@ internal class GmailApi(private val open: (URL) -> HttpsURLConnection) {
                         val buffer = ByteArray(8_192)
                         while (true) {
                             timeoutMillis()
-                            val count = input.read(buffer, 0, minOf(buffer.size, MAX_BYTES + 1 - bytes.size()))
+                            val count = input.read(buffer, 0, minOf(buffer.size, maxBytes + 1 - bytes.size()))
                             if (count < 0) break
-                            if (count > MAX_BYTES - bytes.size()) throw IOException()
+                            if (count > maxBytes - bytes.size()) throw IOException()
                             bytes.write(buffer, 0, count)
                         }
                     }
@@ -149,6 +166,7 @@ internal class GmailApi(private val open: (URL) -> HttpsURLConnection) {
     private companion object {
         const val MAX_MESSAGES = 15
         const val MAX_BYTES = 128 * 1024
+        const val MAX_BODY_BYTES = 2 * 1024 * 1024
         val messageId = Regex("[A-Za-z0-9_-]{1,128}")
         val bearerToken = Regex("[A-Za-z0-9._~+/.-]+={0,8}")
         val atom = "[A-Za-z0-9!#\u0024%&'*+/=?^_`{|}~-]+"
