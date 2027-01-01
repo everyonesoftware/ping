@@ -76,6 +76,29 @@ class GmailApiTest {
         }
     }
 
+    @Test fun keepsTheEmailsThatLoadWhenOthersFail() {
+        val bad = listOf(500 to "ignored", 200 to "[", 200 to "x".repeat(128 * 1024 + 1),
+            200 to message("other"))
+        for (response in bad) {
+            val fixture = Fixture(200 to profile,
+                200 to """{"messages":[{"id":"m1"},{"id":"m2"},{"id":"m3"}]}""",
+                200 to message("m1"), response, 200 to message("m3"))
+
+            val events = fixture.api.load(token).events
+
+            assertEquals(listOf("m1", "m3"), events.map { it.key.originalId })
+        }
+    }
+
+    @Test fun failsWhenNothingLoadsOrAuthorizationIsRejected() {
+        val list = 200 to """{"messages":[{"id":"m1"},{"id":"m2"}]}"""
+        val nothing = Fixture(200 to profile, list, 500 to "ignored", 500 to "ignored")
+        assertThrows(IOException::class.java) { nothing.api.load(token) }
+
+        val rejected = Fixture(200 to profile, list, 200 to message("m1"), 401 to "ignored")
+        assertThrows(GmailAccessException::class.java) { rejected.api.load(token) }
+    }
+
     internal class Fixture(vararg responses: Pair<Int, String>) {
         val requests = mutableListOf<Response>()
         val api = GmailApi { url ->

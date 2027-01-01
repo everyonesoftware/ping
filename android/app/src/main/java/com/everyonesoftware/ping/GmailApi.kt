@@ -38,15 +38,25 @@ internal class GmailApi(private val open: (URL) -> HttpsURLConnection) {
         val page = session.get("messages?labelIds=INBOX&maxResults=15&includeSpamTrash=false&fields=messages%28id%29")
         val messages = page?.optJSONArray("messages")
         val seen = mutableSetOf<String>()
+        var failure: IOException? = null
         val events = buildList {
             for (index in 0 until minOf(messages?.length() ?: 0, MAX_MESSAGES)) {
                 val id = messages?.optJSONObject(index)?.string("id") ?: continue
                 if (!messageId.matches(id) || !seen.add(id)) continue
-                val message = session.get(
-                    "messages/$id?format=full&fields=id,labelIds,internalDate,snippet,payload%28headers%28name,value%29%29",
-                    skipNotFound = true
-                ) ?: continue
-                if (message.string("id") != id) throw IOException("Invalid Gmail message response")
+                val message = try {
+                    session.get(
+                        "messages/$id?format=full&fields=id,labelIds,internalDate,snippet,payload%28headers%28name,value%29%29",
+                        skipNotFound = true
+                    )?.also {
+                        if (it.string("id") != id) throw IOException("Invalid Gmail message response")
+                    }
+                } catch (error: GmailAccessException) {
+                    throw error
+                } catch (error: IOException) {
+                    // One bad message must not hide the others.
+                    failure = error
+                    null
+                } ?: continue
                 val labels = message.optJSONArray("labelIds") ?: continue
                 if ((0 until labels.length()).none { labels.opt(it) == "INBOX" }) continue
                 val time = message.string("internalDate")?.toLongOrNull()?.takeIf { it >= 0 } ?: continue
@@ -68,6 +78,8 @@ internal class GmailApi(private val open: (URL) -> HttpsURLConnection) {
                     previewText(decodeSnippet(message.string("snippet").orEmpty()), 1_024), subject = subject))
             }
         }
+        // With nothing to show, report the failure instead of an empty inbox.
+        if (events.isEmpty()) failure?.let { throw it }
         return GmailMailbox(account, events)
     }
 
